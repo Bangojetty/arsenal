@@ -266,7 +266,6 @@
   <div class="combo-result" id="comboResult"></div>
 
 <script>
-const STORAGE_KEY = 'arsenal_games';
 const COLORS = [
   '#f06', '#48f', '#6c5ce7', '#00cec9', '#fdcb6e',
   '#e17055', '#00b894', '#a29bfe', '#fd79a8', '#55efc4',
@@ -274,22 +273,32 @@ const COLORS = [
   '#636e72', '#b2bec3', '#2d3436', '#d63031', '#e84393'
 ];
 
-let games = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let games = [];
 let spinning = false;
 let wheel1Angle = 0;
 let wheel2Angle = 0;
 
-function saveGames() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+async function loadGames() {
+  const res = await fetch('/games');
+  games = await res.json();
+  renderAll();
 }
 
-function addGame() {
+async function saveGames() {
+  await fetch('/games', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(games)
+  });
+}
+
+async function addGame() {
   const input = document.getElementById('gameInput');
   const name = input.value.trim();
   if (!name) return;
   if (games.includes(name)) { input.value = ''; return; }
   games.push(name);
-  saveGames();
+  await saveGames();
   input.value = '';
   renderAll();
 }
@@ -298,9 +307,9 @@ document.getElementById('gameInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') addGame();
 });
 
-function removeGame(index) {
+async function removeGame(index) {
   games.splice(index, 1);
-  saveGames();
+  await saveGames();
   renderAll();
 }
 
@@ -511,7 +520,7 @@ function renderAll() {
   drawWheel('wheel2', wheel2Angle);
 }
 
-renderAll();
+loadGames();
 </script>
 </body>
 </html>
