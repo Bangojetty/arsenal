@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Combo Spinner</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    h1 {
+      text-align: center;
+      padding: 24px 0 8px;
+      font-size: 2rem;
+      background: linear-gradient(135deg, #f06, #48f);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+    }
+
+    /* --- Game List Management --- */
+    .game-manager {
+      max-width: 600px;
+      margin: 0 auto 32px;
+      padding: 0 16px;
+    }
+
+    .add-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .add-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .add-row input:focus { border-color: #48f; }
+
+    .add-row button, .spin-btn, .clear-btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.1s, filter 0.2s;
+    }
+
+    .add-row button:active, .spin-btn:active { transform: scale(0.96); }
+
+    .add-row button {
+      background: linear-gradient(135deg, #48f, #6c5ce7);
+      color: #fff;
+    }
+
+    .game-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .game-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+    }
+
+    .game-tag .remove {
+      cursor: pointer;
+      color: #f06;
+      font-weight: bold;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .game-tag .remove:hover { color: #ff4488; }
+
+    /* --- Wheels Area --- */
+    .wheels-area {
+      display: flex;
+      justify-content: center;
+      gap: 48px;
+      flex-wrap: wrap;
+      padding: 0 16px 16px;
+    }
+
+    .wheel-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .wheel-label {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      width: 320px;
+      height: 320px;
+    }
+
+    .wheel-pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-top: 28px solid #fff;
+      z-index: 10;
+      filter: drop-shadow(0 2px 6px rgba(255,255,255,0.4));
+    }
+
+    canvas {
+      border-radius: 50%;
+      box-shadow: 0 0 30px rgba(72, 136, 255, 0.2), 0 0 60px rgba(240, 102, 255, 0.1);
+    }
+
+    .result-display {
+      font-size: 1.3rem;
+      font-weight: 700;
+      min-height: 40px;
+      text-align: center;
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      min-width: 200px;
+    }
+
+    .spin-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 8px;
+      margin-bottom: 32px;
+    }
+
+    .spin-btn {
+      background: linear-gradient(135deg, #f06, #ff6b6b);
+      color: #fff;
+      font-size: 1.2rem;
+      padding: 14px 40px;
+    }
+
+    .spin-btn:hover { filter: brightness(1.1); }
+    .spin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .clear-btn {
+      background: #2a2a4a;
+      color: #aaa;
+      font-size: 0.85rem;
+      padding: 8px 16px;
+    }
+
+    .clear-btn:hover { background: #3a3a5a; }
+
+    /* --- Combo Result --- */
+    .combo-result {
+      text-align: center;
+      margin: 16px auto 40px;
+      padding: 20px;
+      max-width: 600px;
+      min-height: 80px;
+    }
+
+    .combo-result.active {
+      background: linear-gradient(135deg, rgba(240,0,102,0.1), rgba(72,136,255,0.1));
+      border: 1px solid #333;
+      border-radius: 12px;
+    }
+
+    .combo-text {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #f06, #48f);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .combo-prompt {
+      margin-top: 8px;
+      color: #888;
+      font-size: 0.95rem;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: #555;
+      padding: 40px;
+      font-size: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Game Combo Spinner</h1>
+  <p class="subtitle">Add your favorite games, spin both wheels, and discover your next game mashup!</p>
+
+  <div class="game-manager">
+    <div class="add-row">
+      <input type="text" id="gameInput" placeholder="Enter a game title..." />
+      <button onclick="addGame()">Add</button>
+    </div>
+    <div class="game-list" id="gameList"></div>
+  </div>
+
+  <div class="spin-row">
+    <button class="spin-btn" id="spinBtn" onclick="spinBoth()">SPIN!</button>
+    <button class="clear-btn" onclick="clearResults()">Clear Results</button>
+  </div>
+
+  <div id="wheelsArea" class="wheels-area">
+    <div class="wheel-container">
+      <span class="wheel-label">Game 1</span>
+      <div class="wheel-wrapper">
+        <div class="wheel-pointer"></div>
+        <canvas id="wheel1" width="320" height="320"></canvas>
+      </div>
+      <div class="result-display" id="result1">-</div>
+    </div>
+    <div class="wheel-container">
+      <span class="wheel-label">Game 2</span>
+      <div class="wheel-wrapper">
+        <div class="wheel-pointer"></div>
+        <canvas id="wheel2" width="320" height="320"></canvas>
+      </div>
+      <div class="result-display" id="result2">-</div>
+    </div>
+  </div>
+
+  <div class="combo-result" id="comboResult"></div>
+
+<script>
+const STORAGE_KEY = 'arsenal_games';
+const COLORS = [
+  '#f06', '#48f', '#6c5ce7', '#00cec9', '#fdcb6e',
+  '#e17055', '#00b894', '#a29bfe', '#fd79a8', '#55efc4',
+  '#74b9ff', '#fab1a0', '#81ecec', '#ffeaa7', '#dfe6e9',
+  '#636e72', '#b2bec3', '#2d3436', '#d63031', '#e84393'
+];
+
+let games = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let spinning = false;
+let wheel1Angle = 0;
+let wheel2Angle = 0;
+
+function saveGames() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+}
+
+function addGame() {
+  const input = document.getElementById('gameInput');
+  const name = input.value.trim();
+  if (!name) return;
+  if (games.includes(name)) { input.value = ''; return; }
+  games.push(name);
+  saveGames();
+  input.value = '';
+  renderAll();
+}
+
+document.getElementById('gameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addGame();
+});
+
+function removeGame(index) {
+  games.splice(index, 1);
+  saveGames();
+  renderAll();
+}
+
+function renderGameList() {
+  const container = document.getElementById('gameList');
+  container.innerHTML = games.map((g, i) =>
+    `<span class="game-tag">${esc(g)}<span class="remove" onclick="removeGame(${i})">&times;</span></span>`
+  ).join('');
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+/* --- Wheel Drawing --- */
+function drawWheel(canvasId, angle) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const cx = 160, cy = 160, r = 155;
+
+  ctx.clearRect(0, 0, 320, 320);
+
+  if (games.length === 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fill();
+    ctx.strokeStyle = '#2a2a4a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#555';
+    ctx.font = '16px Segoe UI, system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Add games above', cx, cy);
+    return;
+  }
+
+  const sliceAngle = (Math.PI * 2) / games.length;
+
+  games.forEach((game, i) => {
+    const start = angle + i * sliceAngle;
+    const end = start + sliceAngle;
+
+    // Slice
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle = '#0f0f1a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Text reading from center outward
+    const mid = start + sliceAngle / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mid);
+    ctx.fillStyle = '#fff';
+    const fontSize = Math.min(14, 160 / games.length);
+    ctx.font = `bold ${fontSize}px Segoe UI, system-ui`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(game, 28, 0);
+    ctx.restore();
+  });
+
+  // Center circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f0f1a';
+  ctx.fill();
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function getSelectedIndex(angle) {
+  // Pointer is at top (270 degrees / -π/2)
+  const pointerAngle = -Math.PI / 2;
+  const sliceAngle = (Math.PI * 2) / games.length;
+  // Normalize: which slice is under the pointer
+  let normalized = (pointerAngle - angle) % (Math.PI * 2);
+  if (normalized < 0) normalized += Math.PI * 2;
+  return Math.floor(normalized / sliceAngle) % games.length;
+}
+
+/* --- Spin Animation --- */
+function spinBoth() {
+  if (spinning || games.length < 2) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('result1').textContent = '...';
+  document.getElementById('result2').textContent = '...';
+  document.getElementById('comboResult').className = 'combo-result';
+  document.getElementById('comboResult').innerHTML = '';
+
+  const spins1 = 5 + Math.random() * 5;
+  const spins2 = 5 + Math.random() * 5;
+  const target1 = wheel1Angle + spins1 * Math.PI * 2;
+  const target2 = wheel2Angle + spins2 * Math.PI * 2;
+  const duration = 4000;
+  const start = performance.now();
+
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function animate(now) {
+    const elapsed = now - start;
+    const t = Math.min(elapsed / duration, 1);
+    const eased = easeOut(t);
+
+    wheel1Angle = wheel1Angle + (target1 - wheel1Angle) * eased;
+    wheel2Angle = wheel2Angle + (target2 - wheel2Angle) * eased;
+
+    // Use interpolated angles for drawing
+    const draw1 = wheel1Angle + (target1 - wheel1Angle) * eased;
+    const draw2 = wheel2Angle + (target2 - wheel2Angle) * eased;
+
+    drawWheel('wheel1', target1 * eased + wheel1Angle * (1 - eased));
+    drawWheel('wheel2', target2 * eased + wheel2Angle * (1 - eased));
+
+    if (t < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      wheel1Angle = target1;
+      wheel2Angle = target2;
+      drawWheel('wheel1', wheel1Angle);
+      drawWheel('wheel2', wheel2Angle);
+
+      const idx1 = getSelectedIndex(wheel1Angle);
+      const idx2 = getSelectedIndex(wheel2Angle);
+      document.getElementById('result1').textContent = games[idx1];
+      document.getElementById('result2').textContent = games[idx2];
+
+      const combo = document.getElementById('comboResult');
+      combo.className = 'combo-result active';
+      combo.innerHTML = `
+        <div class="combo-text">${esc(games[idx1])} + ${esc(games[idx2])}</div>
+        <div class="combo-prompt">Your next game mashup idea!</div>
+      `;
+
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+    }
+  }
+
+  // Reset angles to avoid huge numbers
+  wheel1Angle = wheel1Angle % (Math.PI * 2);
+  wheel2Angle = wheel2Angle % (Math.PI * 2);
+  const finalTarget1 = wheel1Angle + spins1 * Math.PI * 2;
+  const finalTarget2 = wheel2Angle + spins2 * Math.PI * 2;
+
+  const startAngle1 = wheel1Angle;
+  const startAngle2 = wheel2Angle;
+
+  function animate2(now) {
+    const elapsed = now - start;
+    const t = Math.min(elapsed / duration, 1);
+    const eased = easeOut(t);
+
+    const cur1 = startAngle1 + (finalTarget1 - startAngle1) * eased;
+    const cur2 = startAngle2 + (finalTarget2 - startAngle2) * eased;
+
+    drawWheel('wheel1', cur1);
+    drawWheel('wheel2', cur2);
+
+    if (t < 1) {
+      requestAnimationFrame(animate2);
+    } else {
+      wheel1Angle = finalTarget1;
+      wheel2Angle = finalTarget2;
+
+      const idx1 = getSelectedIndex(wheel1Angle);
+      const idx2 = getSelectedIndex(wheel2Angle);
+      document.getElementById('result1').textContent = games[idx1];
+      document.getElementById('result2').textContent = games[idx2];
+
+      const combo = document.getElementById('comboResult');
+      combo.className = 'combo-result active';
+      combo.innerHTML = `
+        <div class="combo-text">${esc(games[idx1])} + ${esc(games[idx2])}</div>
+        <div class="combo-prompt">Your next game mashup idea!</div>
+      `;
+
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+    }
+  }
+
+  requestAnimationFrame(animate2);
+}
+
+function clearResults() {
+  document.getElementById('result1').textContent = '-';
+  document.getElementById('result2').textContent = '-';
+  document.getElementById('comboResult').className = 'combo-result';
+  document.getElementById('comboResult').innerHTML = '';
+}
+
+function renderAll() {
+  renderGameList();
+  drawWheel('wheel1', wheel1Angle);
+  drawWheel('wheel2', wheel2Angle);
+}
+
+renderAll();
+</script>
+</body>
+</html>
